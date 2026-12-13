@@ -69,7 +69,7 @@
 
     const cards = parsed.colleges.slice(0, 3).map((college) => `
       <article class="college-card">
-        <p class="card-label">Recommended match</p>
+        <p class="card-label">AI-suggested match</p>
         <h3>${escapeHtml(college.name || 'College option')}</h3>
         <p class="college-meta">${escapeHtml(college.location || 'Location needs checking')}</p>
         <ul>
