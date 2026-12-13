@@ -72,6 +72,46 @@ function isOpenAiRejection(status, errorCode) {
   return status === 401 || status === 403 || errorCode === 'invalid_api_key' || errorCode === 'authentication_error';
 }
 
+function parseJsonAnswer(rawAnswer) {
+  try {
+    const cleaned = String(rawAnswer).trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    return JSON.parse(cleaned);
+  } catch {
+    return null;
+  }
+}
+
+function isHttpUrl(value) {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+async function addCollegePhotos(rawAnswer) {
+  const parsed = parseJsonAnswer(rawAnswer);
+  if (!parsed || !Array.isArray(parsed.colleges)) return rawAnswer;
+
+  await Promise.all(parsed.colleges.slice(0, 3).map(async (college) => {
+    if (isHttpUrl(college.photoUrl || college.imageUrl) || !college.name) return;
+    try {
+      const title = encodeURIComponent(String(college.name).trim().replace(/\s+/g, '_'));
+      const response = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${title}`, {
+        headers: { 'User-Agent': 'CollegeMadeEasy/1.0' },
+        signal: AbortSignal.timeout(4000),
+      });
+      const body = await response.json().catch(() => ({}));
+      const imageUrl = body?.thumbnail?.source;
+      if (response.ok && isHttpUrl(imageUrl)) college.photoUrl = imageUrl;
+    } catch {
+      // Images are optional; the initials fallback keeps the card working.
+    }
+  }));
+
+  return JSON.stringify(parsed);
+}
+
 async function askOpenAI({ major, filters }) {
   const userMessage = [
     `Find colleges for a high school student interested in this major: ${major}`,
@@ -112,7 +152,7 @@ async function handleApiRequest(request, response) {
     const body = await readJson(request);
     const major = String(body.major || '').trim();
     if (!major) return sendJson(response, 400, { error: 'Type a major first.' });
-    const answer = await askOpenAI({ major, filters: body.filters || {} });
+    const answer = await addCollegePhotos(await askOpenAI({ major, filters: body.filters || {} }));
     return sendJson(response, 200, { answer });
   } catch (error) {
     const message = error.screenMessage || error.message || 'Please check the internet and try again.';
