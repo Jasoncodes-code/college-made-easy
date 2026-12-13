@@ -69,16 +69,35 @@
 
     const cards = parsed.colleges.slice(0, 3).map((college) => `
       <article class="college-card">
+        ${renderCollegeMedia(college)}
         <p class="card-label">AI-suggested match</p>
         <h3>${escapeHtml(college.name || 'College option')}</h3>
         <p class="college-meta">${escapeHtml(college.location || 'Location needs checking')}</p>
         <ul>
           ${[college.major && `Major/program: ${college.major}`, college.cost && `Cost: ${college.cost}`, college.size && `Size: ${college.size}`, ...(Array.isArray(college.bullets) ? college.bullets : [])].filter(Boolean).map((bullet) => `<li>${escapeHtml(bullet)}</li>`).join('')}
         </ul>
-        ${college.officialUrl ? `<a href="${safeUrl(college.officialUrl)}" target="_blank" rel="noreferrer">Check official college website ↗</a>` : '<span class="needs-checking">Official link needs checking</span>'}
+        ${college.officialUrl ? `<a href="${safeUrl(college.officialUrl)}" target="_blank" rel="noreferrer">Visit campus website ↗</a>` : '<span class="needs-checking">Campus link needs checking</span>'}
       </article>`).join('');
 
     return `<div class="answer-content"><p class="eyebrow">Recommended matches</p><h2>Compare colleges side by side</h2><p class="answer-summary">${escapeHtml(parsed.summary || 'These matches are based on your major and filters.')}</p><div class="college-grid">${cards}</div>${renderComparisonChart(parsed.colleges.slice(0, 3))}<p class="disclaimer">Check each program on its official college website before making a decision.</p></div>`;
+  }
+
+  function renderCollegeMedia(college) {
+    const photo = safeUrl(college.photoUrl || college.imageUrl);
+    const logo = safeUrl(college.logoUrl);
+    const initials = collegeInitials(college.name);
+    const photoMarkup = photo !== '#'
+      ? `<img class="college-photo" src="${photo}" alt="Campus photo for ${escapeHtml(college.name || 'college')}" loading="lazy">`
+      : '<div class="college-photo photo-placeholder" aria-hidden="true">Campus photo</div>';
+    const logoMarkup = logo !== '#'
+      ? `<img class="college-logo" src="${logo}" alt="" loading="lazy">`
+      : `<span class="college-logo logo-placeholder" aria-hidden="true">${escapeHtml(initials)}</span>`;
+    return `<div class="college-media">${photoMarkup}${logoMarkup}</div>`;
+  }
+
+  function collegeInitials(name) {
+    const words = String(name || 'College option').trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map((word) => word[0]).join('').toUpperCase() || 'CO';
   }
 
   function renderComparisonChart(colleges) {
